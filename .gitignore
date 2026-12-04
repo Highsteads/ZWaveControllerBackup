@@ -10,3 +10,4 @@ Contents/Packages/
 **/Contents/Packages/
 .pytest_cache/
 CLAUDE.md
+AGENTS.md
