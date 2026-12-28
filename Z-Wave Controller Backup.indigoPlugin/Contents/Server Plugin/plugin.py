@@ -7,9 +7,9 @@
 #              the stick while that happens, so the plugin waits for the user to
 #              switch Z-Wave off, does the job, and says when to switch it back on.
 # Author:      CliveS & Claude Fable 5.1; 700/800 series Autolog & Claude Opus 5;
-#              1.2.0, 1.2.1 Claude Opus 5.5
-# Date:        05-10-2026 22:50
-# Version:     1.2.1
+#              1.2.0, 1.2.1 Claude Opus 5.5; 1.2.2 Claude Opus 5.6
+# Date:        28-12-2026 22:50
+# Version:     1.2.2
 #              1.2.1 a restore is refused unless the image matches the checksum its sidecar
 #              recorded (and passes the backup checks again); "Restore verified" says so;
 #              _open closes the port if the parser reset fails
@@ -47,7 +47,7 @@ import controller_image as ci
 # ============================================================
 
 PLUGIN_ID = "com.clives.indigoplugin.zwave-controller-backup"
-PLUGIN_VERSION = "1.2.1"
+PLUGIN_VERSION = "1.2.2"
 DEVICE_TYPE = "zwaveController"
 DEFAULT_FOLDER_NAME = "Z-Wave Controller Backups"
 POLL_SECONDS = 2
@@ -717,6 +717,15 @@ class Plugin(indigo.PluginBase):
             return False
         with open(self._last_path, "rb") as fh:
             image = fh.read()
+        if self._series(identity) >= 700:
+            # The 700+ comparison forgives a byte that is blank in the image and written on the stick, so
+            # damage to the file could pass for housekeeping. The checksum is what Restore goes by too.
+            bad_sum = ci.checksum_refusal(image, self._last, advice="take a new backup")
+            if bad_sum:
+                self.logger.error(f"Verify failed: {bad_sum}.")
+                self._final_status = "Verify failed"
+                self._set(lastResult=f"verify failed: {bad_sum}", lastBackupOk=False)
+                return False
         self.logger.info(f"Reading the controller to compare with {_os.path.basename(self._last_path)}.")
         current = self._dump(api, identity, nvm, "verify read")
         if self._series(identity) >= 700:

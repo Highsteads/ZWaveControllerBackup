@@ -7,9 +7,9 @@
 #              object with read() and write() is a port, so everything here runs
 #              under tests against a scripted stick.
 # Author:      CliveS & Claude Fable 5.1; 700/800 series Autolog & Claude Opus 5;
-#              1.2.1 Claude Opus 5.5
-# Date:        05-10-2026 22:50
-# Version:     1.2.1
+#              1.2.1 Claude Opus 5.5; 1.2.2 Claude Opus 5.6
+# Date:        28-12-2026 22:50
+# Version:     1.2.2
 #              1.2.1 a restore is refused unless the image matches the checksum its
 #              sidecar recorded, and the backup sanity checks are re-run first
 #
@@ -66,7 +66,7 @@ import termios
 import time
 import xml.etree.ElementTree as ET
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 
 SOF, ACK, NAK, CAN = 0x01, 0x06, 0x15, 0x18
 REQ, RES = 0x00, 0x01
@@ -918,22 +918,23 @@ def list_images(folder):
 _SHA256_HEX = re.compile(r"[0-9a-fA-F]{64}")
 
 
-def checksum_refusal(image, sidecar):
+def checksum_refusal(image, sidecar, advice="restore another backup"):
     """None if the image is byte for byte the one the sidecar describes, else the reason why not.
     Every released version (1.0.0 onwards) has written checks.sha256 into the sidecar, so a missing
     or malformed one means the sidecar was edited or did not come from this plugin; without it
-    there is no way to tell whether the image is still the one that was saved."""
+    there is no way to tell whether the image is still the one that was saved. `advice` is what
+    the reason tells the user to do about it."""
     recorded = ((sidecar or {}).get("checks") or {}).get("sha256")
     if not isinstance(recorded, str) or not _SHA256_HEX.fullmatch(recorded):
         return ("its sidecar file holds no usable checksum, so there is no way to tell whether the image is "
                 "still the one that was saved. Every backup this plugin takes records one, so the sidecar has "
-                "been edited or did not come from this plugin; restore another backup, or ask on the Indigo "
+                f"been edited or did not come from this plugin; {advice}, or ask on the Indigo "
                 "forum thread before going further")
     actual = hashlib.sha256(image).hexdigest()
     if actual != recorded.lower():
         return (f"the image file does not match the checksum recorded when it was saved "
                 f"(recorded {recorded.lower()[:12]}, now {actual[:12]}), so it has changed or been damaged "
-                f"since; restore another backup")
+                f"since; {advice}")
     return None
 
 

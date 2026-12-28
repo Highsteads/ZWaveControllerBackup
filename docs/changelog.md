@@ -7,6 +7,10 @@ nav_order: 10
 
 The newest version is at the top.
 
+## 1.2.2 — 28 December 2026
+
+- **Verify now catches a damaged file on 700 and 800 series sticks.** The comparison with the stick allows for bytes the stick writes by itself, and a damaged byte in the file could be taken for one of those. The file is now checked against the checksum recorded when it was saved, as **Restore** already does. Nothing changes for 500 series sticks. This has been tested with made-up backups, not on a real 700 or 800 series stick.
+
 ## 1.2.1 — 5 October 2026
 
 - A restore now checks the backup file is exactly the one that was saved before it writes anything. Every backup records a checksum of its image in its `.json` file, and until now the restore never looked at it, so a file damaged on a disk but still the right size would have been written into the stick, and the check afterwards would have said it held, because it compared the stick with the same damaged file. Now a file that does not match is refused, and so is one whose `.json` file has no checksum at all.

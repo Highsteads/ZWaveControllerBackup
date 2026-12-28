@@ -814,6 +814,53 @@ def test_restore_refuses_a_damaged_image_before_writing_anything(tmp_path, stick
     assert plugin._shadow["lastResult"].startswith("restore refused")
 
 
+@pytest.mark.parametrize("spoil", ["blanked byte", "no checksum"])
+def test_700_series_verify_refuses_an_image_restore_would_refuse(tmp_path, spoil):
+    """A byte blanked in the file looks like housekeeping on the stick, so the comparison alone passed it."""
+    zw = {"on": False}
+    mod, plugin, ind = load_plugin(tmp_path, zw)
+    spy = LogSpy()
+    plugin.logger.addHandler(spy)
+    plugin.startup()
+    stick = FakeStick700()
+    wire_stick(mod, plugin, stick)
+    run_and_join(plugin, plugin.menuBackup, {})
+    path, side = mod.ci.list_images(plugin.backup_folder)[0]
+    if spoil == "blanked byte":
+        data = bytearray(open(path, "rb").read())
+        data[next(i for i, b in enumerate(data) if b != 0xFF)] = 0xFF
+        open(path, "wb").write(bytes(data))
+    else:
+        del plugin._last["checks"]["sha256"]
+    spy.records.clear()
+    run_and_join(plugin, plugin.menuVerify)
+    assert not any("Verified" in m for m in spy.messages())
+    errors = spy.messages(logging.ERROR)
+    assert len(errors) == 1 and "Verify failed" in errors[0] and "checksum" in errors[0]
+    assert "take a new backup" in errors[0] and "restore another" not in errors[0]
+    assert plugin._shadow["lastResult"].startswith("verify failed")
+    zw["on"] = True
+    plugin._cue_reenable()
+    assert plugin._shadow["backupStatus"] == "Verify failed" and plugin._shadow["lastBackupOk"] is False
+    assert stick.radio_on, "the stick is left as it was found"
+
+
+def test_500_series_verify_still_goes_by_the_comparison_alone(tmp_path):
+    zw = {"on": False}
+    mod, plugin, ind = load_plugin(tmp_path, zw)
+    spy = LogSpy()
+    plugin.logger.addHandler(spy)
+    plugin.startup()
+    stick = FakeStick()
+    wire_stick(mod, plugin, stick)
+    run_and_join(plugin, plugin.menuBackup, {})
+    path, side = mod.ci.list_images(plugin.backup_folder)[0]
+    _corrupt_one_byte(path)
+    run_and_join(plugin, plugin.menuVerify)
+    assert any("differs from the last backup in 1 bytes" in m for m in spy.messages(logging.WARNING))
+    assert not spy.messages(logging.ERROR)
+
+
 @pytest.mark.parametrize("stick_cls", [FakeStick, FakeStick700])
 def test_restore_verified_says_the_backup_checksum_was_confirmed(tmp_path, stick_cls):
     zw = {"on": False}
